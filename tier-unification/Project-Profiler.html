@@ -235,7 +235,8 @@
 
   .artgroup{margin-bottom:12px;}
   .artgroup:last-child{margin-bottom:0;}
-  .artgroup .gh{font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:6px;letter-spacing:.01em;}
+  .artgroup .gh{font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:2px;letter-spacing:.01em;}
+  .artgroup .ghsub{font-size:11px;color:var(--muted);margin:0 0 8px;line-height:1.4;}
   .art{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;color:var(--ink-soft);border-bottom:1px dotted var(--line-soft);}
   .art:last-child{border-bottom:none;}
   .art{align-items:flex-start;}
@@ -1845,18 +1846,26 @@ function buildArtifacts(tier, flags){
     return QN(OQ[origin]||'')||'';
   };
   // pkgOrder / pkgMembers / pkgOwner were grouped above (shared with the assist band).
-  // Place each package in one category (its most-baseline member's category).
-  const pkgCat={};
-  pkgOrder.forEach(pk=>{ let r=pkgMembers[pk][0]; pkgMembers[pk].forEach(m=>{ if(orank(m.origin)<orank(r.origin)) r=m; }); pkgCat[pk]=r.cat; });
   // CDT-hosted / vendor-managed (Q hosting): EDD validates the existing technical, security
   // and operational documentation instead of authoring it. PM, privacy and governance docs stay EDD-authored.
   const VALIDATE_WHEN_HOSTED=new Set(['Cloud Documentation','Operations, Support & M&O Plan','Certification & Accreditation (C&A) Package','CDRG Security Engagement','Firewall Connection Request (ITB 7441 + FAD)','SIEM / Elasticsearch Integration','Implementation & Release Readiness']);
   const extHosted=(state.hosting==='cdt'||state.hosting==='vendor');
   const hostWho=state.hosting==='cdt'?'CDT':'the vendor';
+  // Three buckets (per the documentation review): what to start now, what comes in later
+  // phases, and the service engagements to line up in advance. Initial Project Documentation
+  // is the initiation set; the PM / delivery documents are the subsequent-phase work; every
+  // specialist / external engagement (security, cloud, TARC, privacy, testing, procurement…)
+  // is a dependency to plan ahead for — it executes later but has lead time.
+  const BUCKETS=[
+    {key:'initial', title:'Initial Project Documentation', desc:'Start these at project initiation.'},
+    {key:'subsequent', title:'Documentation required in subsequent phases', desc:'Produced by the PM / delivery team across planning, execution, and closeout.'},
+    {key:'engagements', title:'Service engagements & dependencies — plan ahead', desc:'Specialist reviews and services that execute later but need advance planning and lead time.'}
+  ];
+  const bucketOf=pk => (pk==='Initial Project Documentation') ? 'initial' : (pkgOwner[pk]==='PMO' ? 'subsequent' : 'engagements');
   let pkgTotal=0;
-  cats.forEach(cat=>{
-    const pks=pkgOrder.filter(pk=>pkgCat[pk]===cat); if(!pks.length)return;
-    const g=document.createElement('div'); g.className='artgroup'; g.innerHTML='<div class="gh">'+cat+'</div>';
+  BUCKETS.forEach(bk=>{
+    const pks=pkgOrder.filter(pk=>bucketOf(pk)===bk.key); if(!pks.length)return;
+    const g=document.createElement('div'); g.className='artgroup'; g.innerHTML='<div class="gh">'+bk.title+'</div><div class="ghsub">'+bk.desc+'</div>';
     pks.forEach(pk=>{
       pkgTotal++;
       const members=pkgMembers[pk];
