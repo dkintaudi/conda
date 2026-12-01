@@ -1641,10 +1641,10 @@ const OWNER_NOTE = {
 // Which Documents-checklist package each recommended artifact belongs to. Every name
 // buildArtifacts can emit must appear here (verify_packages.js checks this).
 const PACKAGE_OF = {
-  "Project Charter":"Initiation Documentation",
-  "Stakeholder Register":"Initiation Documentation",
-  "Engagement Matrix (RACI)":"Initiation Documentation",
-  "CRAID Log":"Initiation Documentation",
+  "Project Charter":"Initial Project Documentation",
+  "Stakeholder Register":"Initial Project Documentation",
+  "Engagement Matrix (RACI)":"Initial Project Documentation",
+  "CRAID Log":"Initial Project Documentation",
   "EAO Project Engagement Plan":"EA / AI Engagement",
   "AI Working Group Engagement":"EA / AI Engagement",
   "Project Management Plan":"Project Management Plan",
@@ -1732,7 +1732,7 @@ const ROUTE_OWNER = {
 // on-screen panel collapses artifacts into these packages and shows this owner, so the
 // two views never disagree. Packages not listed fall back to the member-owner heuristic.
 const PKG_OWNER = {
-  "Initiation Documentation":"PMO",
+  "Initial Project Documentation":"PMO",
   "EA / AI Engagement":"EAAI",
   "Project Management Plan":"PMO",
   "Project Schedule":"PMO",
@@ -1857,10 +1857,15 @@ function buildArtifacts(tier, flags){
       const members=pkgMembers[pk];
       const recurring=members.some(m=>m.ph==='Ongoing');
       const due=recurring||members.some(m=>phase&&m.ph===phase);
+      // delivery-approach tracks: pieces that are Waterfall (predictive) vs Agile
+      const predM=members.filter(m=>m.origin==='predictive'&&m.nm!==pk).map(m=>m.nm);
+      const aglM =members.filter(m=>m.origin==='agile'&&m.nm!==pk).map(m=>m.nm);
+      const bothTracks = predM.length>0 && aglM.length>0;   // hybrid: both present, split clearly
       // representative = the "most baseline" member, for the trigger/why tags
       let repr=members[0]; members.forEach(m=>{ if(orank(m.origin)<orank(repr.origin)) repr=m; });
       let tag,cls;
-      if(repr.origin==='base'){tag='baseline';cls='base';}
+      if(bothTracks){tag='waterfall + agile';cls='prov';}
+      else if(repr.origin==='base'){tag='baseline';cls='base';}
       else if(repr.origin==='tier'){tag='T3';cls='tier';}
       else if(repr.origin==='predictive'){tag='predictive';cls='prov';}
       else if(repr.origin==='agile'){tag='agile';cls='prov';}
@@ -1874,7 +1879,12 @@ function buildArtifacts(tier, flags){
       const whyRef=whyRefFor(repr.origin);
       const whyTag = whyRef ? '<span class="tag" style="background:#eef2f7;color:#3a5a78;border:1px solid #d6dde6;" title="The question(s) that triggered this document">'+whyRef+'</span>' : '';
       const contents=members.map(m=>m.nm).filter(n=>n!==pk);
-      const sub = contents.length ? '<div class="artsub">includes: '+contents.join(', ')+'</div>' : '';
+      let sub='';
+      if(bothTracks){
+        sub='<div class="artsub"><b>Waterfall:</b> '+predM.join(', ')+' &nbsp;&middot;&nbsp; <b>Agile:</b> '+aglM.join(', ')+'</div>';
+      } else if(contents.length){
+        sub='<div class="artsub">includes: '+contents.join(', ')+'</div>';
+      }
       const row=document.createElement('div'); row.className='art'+(due?' due':'');
       row.innerHTML='<div class="nm"><div class="pkgt">'+pk+'</div>'+sub+'</div>'+timingTag+ownTag+whyTag+'<span class="tag '+cls+'">'+tag+'</span>';
       g.appendChild(row);
@@ -2797,12 +2807,12 @@ function saveAsExcel(){
     {cat:'Initiation & Baseline', items:[
       {nm:'Cloud Engagement',appr:'ISD / Cloud Technologies Section',tl:'Initiate / Plan',req:'As Needed',why:'Q28 — cloud / infra',note:'The specific documents in this package vary based on your answers.',trig:'cloud'},
       {nm:'EA / AI Engagement',appr:'EAAI',tl:'Initiate',req:'Required',why:'Baseline — every project',note:'The specific documents in this package vary based on your answers.',trig:'base'},
-      {nm:'Initiation Documentation',appr:'PMO',tl:'Initiate',req:'Required',why:'Baseline — every project',note:'Includes the Change Proposal, Project Charter, Engagement Matrix (RACI), Stakeholder Register, and CRAID Log.',trig:'base'},
+      {nm:'Initial Project Documentation',appr:'PMO',tl:'Initiate',req:'Required',why:'Baseline — every project',note:'Includes the Change Proposal, Project Charter, Engagement Matrix (RACI), Stakeholder Register, and CRAID Log.',trig:'base'},
     ]},
     {cat:'Planning / Analysis / Design', items:[
-      {nm:'Project Management Plan',appr:'PMO',tl:'Plan',req:'Required',why:'Baseline — every project',note:'One overarching, integrated Project Management Plan — not a stack of standalone plans. It includes the nine management aspects as sections: Scope, Change & Schedule, Cost, Quality, Risk, Communications, Procurement, Requirements, and Organization management. It also points to the CRAID log (established in the Initiation Documentation) for the running register — changes, risks & dependencies, assumptions, action items, and decisions. The specific sections included vary based on your answers.',trig:'base'},
+      {nm:'Project Management Plan',appr:'PMO',tl:'Plan',req:'Required',why:'Baseline — every project',note:'One overarching, integrated Project Management Plan — not a stack of standalone plans. It includes the nine management aspects as sections: Scope, Change & Schedule, Cost, Quality, Risk, Communications, Procurement, Requirements, and Organization management. It also points to the CRAID log (established in the Initial Project Documentation) for the running register — changes, risks & dependencies, assumptions, action items, and decisions. The specific sections included vary based on your answers.',trig:'base'},
       {nm:'Project Schedule',appr:'PMO',tl:'Plan',req:'Required',why:'Baseline — every project',note:'',trig:'base'},
-      {nm:'Delivery Approach Pack',appr:'PMO',tl:'Plan',req:'As Needed',why:'Q1 — delivery approach (predictive / agile)',note:'The specific documents in this package vary based on your answers.',trig:'base'},
+      {nm:'Delivery Approach Pack',appr:'PMO',tl:'Plan',req:'As Needed',why:'Q1 — delivery approach (predictive / agile)',note:'Contents depend on the delivery approach. Waterfall: Requirements Documentation, Test Plan & Test Cases, Requirements Traceability Matrix. Agile: Product Vision, Product Backlog, Roadmap / Sprint Planning. Hybrid includes both, split by track.',trig:'base'},
       {nm:'Procurement & Vendor Package',appr:'IT Procurement',tl:'Plan',req:'As Needed',why:'Q17 — vendor-delivered',note:'Includes the Vendor SOW & Contract Oversight, IT Procurement Intake Form (PIF), and Budgetary Quote.',trig:'vendor'},
       {nm:'PAL Stage Gate Package',appr:'PMO',tl:'Plan',req:'As Needed',why:'Q18–Q21 — Project Approval Lifecycle applies (cost over $2M or a PAL question = Yes)',note:'PAL Stage 1–4 Gate Package (CDT / SIMM 19).',trig:'pal'},
       {nm:'TARC Review',appr:'TARC',tl:'Plan',req:'As Needed',why:'Q13 / Q25 / Q27 / Q28 — new system, new technology, security, or cloud',note:'Formal end-to-end review after design is complete; cloud team takes part. TARC does not own the division documents.',trig:['production','security','cloud','archnew']},
