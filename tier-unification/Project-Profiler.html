@@ -237,6 +237,10 @@
   .artgroup:last-child{margin-bottom:0;}
   .artgroup .gh{font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:2px;letter-spacing:.01em;}
   .artgroup .ghsub{font-size:11px;color:var(--muted);margin:0 0 8px;line-height:1.4;}
+  .artgroup .phasehdr{font-size:13px;font-weight:700;color:var(--accent-deep);border-bottom:2px solid var(--line);padding-bottom:4px;margin-bottom:4px;}
+  .artgroup .subhdr{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:9px 0 3px;}
+  .artgroup .subhdr.plan{color:#8a5a1e;}
+  .phasegroup{margin-bottom:16px;}
   .art{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;color:var(--ink-soft);border-bottom:1px dotted var(--line-soft);}
   .art:last-child{border-bottom:none;}
   .art{align-items:flex-start;}
@@ -1857,71 +1861,57 @@ function buildArtifacts(tier, flags){
   const phrOf=ph=>(PHR[ph]==null?3:PHR[ph]);
   const pkgPhase={}, pkgIdx={}, pkgOngoing={};
   pkgOrder.forEach((pk,i)=>{ pkgIdx[pk]=i; pkgPhase[pk]=Math.min.apply(null, pkgMembers[pk].map(m=>phrOf(m.ph))); pkgOngoing[pk]=pkgMembers[pk].every(m=>m.ph==='Ongoing'); });
-  // Timing-driven organization (per the documentation review): Concept items first; then what is
-  // DUE in the project's current phase; then the long-lead-time engagements to START now even
-  // though they are not yet due; then everything else that comes later. "Due" keys to the Phase answer.
-  const CONCEPT_PKGS=new Set(['Project Concept','Change Proposal','TARC Review']);
-  const LEADTIME_PKGS=new Set(['Certification & Accreditation (C&A) Package','CDRG Security Engagement','SIEM / Elasticsearch Integration','Firewall Connection Request (ITB 7441 + FAD)','Risk Assessment & Risk Acceptance','Cloud Engagement','Cloud Documentation','Enterprise / End-to-End Testing (ETS) Engagement','Procurement & Vendor Package']);
-  const PHASE_RANK={'Concept':-1,'Initiate':0,'Plan':2,'Execute':5,'Close':8};
-  const curRank=(PHASE_RANK[state.phase]==null)?-1:PHASE_RANK[state.phase];
-  const curPhaseLabel=state.phase||'Concept';
-  const bucketOf=pk => {
-    if(CONCEPT_PKGS.has(pk)) return 'concept';
-    const dueNow = pkgOngoing[pk] ? (curRank>=0) : (pkgPhase[pk] <= curRank);
-    if(dueNow) return 'due';
-    if(LEADTIME_PKGS.has(pk)) return 'leadtime';
-    return 'later';
+  // SDLC-phase roadmap (per the documentation review): group documents by project phase, and
+  // within each phase show what is DUE in that phase vs what to PLAN / start now because it is
+  // due later and has significant lead time (security, cloud, testing, procurement — plus TARC,
+  // anticipated early). A lead-time item plans ahead for up to two phases before it comes due.
+  const LEADTIME_PKGS=new Set(['TARC Review','Certification & Accreditation (C&A) Package','CDRG Security Engagement','SIEM / Elasticsearch Integration','Firewall Connection Request (ITB 7441 + FAD)','Risk Assessment & Risk Acceptance','Cloud Engagement','Cloud Documentation','Enterprise / End-to-End Testing (ETS) Engagement','Procurement & Vendor Package']);
+  const PHASES=['Concept','Initiate','Plan','Analysis & Design','Build, Test & Deploy','Close'];
+  const phaseIdxOfRank=r=> (r<0?0 : (r<=1?1 : (r===2?2 : ((r===3||r===4)?3 : (r>=8?5 : 4)))));
+  const dueIdx={};
+  pkgOrder.forEach(pk=>{ dueIdx[pk]=phaseIdxOfRank(pkgPhase[pk]); });
+  // one document row, reused by the "due" and "plan ahead" sub-lists
+  const makeRow=(pk, planAhead)=>{
+    const members=pkgMembers[pk];
+    const recurring=members.some(m=>m.ph==='Ongoing');
+    const predM=members.filter(m=>m.origin==='predictive'&&m.nm!==pk).map(m=>m.nm);
+    const aglM =members.filter(m=>m.origin==='agile'&&m.nm!==pk).map(m=>m.nm);
+    const bothTracks = predM.length>0 && aglM.length>0;
+    let repr=members[0]; members.forEach(m=>{ if(orank(m.origin)<orank(repr.origin)) repr=m; });
+    let tag,cls;
+    if(bothTracks){tag='waterfall + agile';cls='prov';}
+    else if(repr.origin==='base'){tag='baseline';cls='base';}
+    else if(repr.origin==='tier'){tag='T3';cls='tier';}
+    else if(repr.origin==='predictive'){tag='predictive';cls='prov';}
+    else if(repr.origin==='agile'){tag='agile';cls='prov';}
+    else {tag=repr.origin;cls='trig';}
+    const timingTag = planAhead ? '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Due in a later phase — begin it now because it has lead time">plan ahead · due '+PHASES[dueIdx[pk]]+'</span>' : (recurring?'<span class="tag now">ongoing</span>':'');
+    const owner = pkgOwner[pk];
+    let ownTag;
+    if(owner==='PMO') ownTag='<span class="tag pmo">PMO</span>';
+    else if(owner==='TARC') ownTag='<span class="tag eao">TARC</span>';
+    else ownTag='<span class="tag eao" title="Routes to '+owner+'">'+owner+'</span>';
+    const whyRef=whyRefFor(repr.origin);
+    const whyTag = whyRef ? '<span class="tag" style="background:#eef2f7;color:#3a5a78;border:1px solid #d6dde6;" title="The question(s) that triggered this document">'+whyRef+'</span>' : '';
+    const contents=members.map(m=>m.nm).filter(n=>n!==pk);
+    let sub='';
+    if(bothTracks){ sub='<div class="artsub"><b>Waterfall:</b> '+predM.join(', ')+' &nbsp;&middot;&nbsp; <b>Agile:</b> '+aglM.join(', ')+'</div>'; }
+    else if(contents.length){ sub='<div class="artsub">includes: '+contents.join(', ')+'</div>'; }
+    const validate = extHosted && VALIDATE_WHEN_HOSTED.has(pk);
+    const valTag = validate ? '<span class="tag" style="background:#eef7f0;color:#2c623f;border:1px solid #cfe6d6;" title="EDD validates the existing documentation maintained by '+hostWho+', rather than authoring it">validate existing</span>' : '';
+    if(validate){ sub += '<div class="artsub" style="color:#2c623f;">EDD validates the existing documentation maintained by '+hostWho+' — not authored by EDD.</div>'; }
+    const row=document.createElement('div'); row.className='art'+(planAhead?'':' due');
+    row.innerHTML='<div class="nm"><div class="pkgt">'+pk+'</div>'+sub+'</div>'+timingTag+ownTag+valTag+whyTag+'<span class="tag '+cls+'">'+tag+'</span>';
+    return row;
   };
-  const BUCKETS=[
-    {key:'concept', title:'Concept — kick off the project', desc:'The first decisions: the project concept, the change proposal, and the TARC architecture review (anticipated early so it is not a late surprise).'},
-    {key:'due', title:'Due now — current phase ('+curPhaseLabel+')', desc:'Documents due in the phase the project is in now.'},
-    {key:'leadtime', title:'Start now — significant lead time (not yet due)', desc:'Security, cloud, testing, and procurement engagements that execute later but take a long runway — begin them now so they are ready when due.'},
-    {key:'later', title:'Later phases', desc:'Not yet due and no significant lead time — these come in later phases.'}
-  ];
   let pkgTotal=0;
-  BUCKETS.forEach(bk=>{
-    const pks=pkgOrder.filter(pk=>bucketOf(pk)===bk.key).sort((a,b)=>(pkgPhase[a]-pkgPhase[b])||(pkgIdx[a]-pkgIdx[b])); if(!pks.length)return;
-    const g=document.createElement('div'); g.className='artgroup'; g.innerHTML='<div class="gh">'+bk.title+'</div><div class="ghsub">'+bk.desc+'</div>';
-    pks.forEach(pk=>{
-      pkgTotal++;
-      const members=pkgMembers[pk];
-      const recurring=members.some(m=>m.ph==='Ongoing');
-      const due=recurring||members.some(m=>phase&&m.ph===phase);
-      // delivery-approach tracks: pieces that are Waterfall (predictive) vs Agile
-      const predM=members.filter(m=>m.origin==='predictive'&&m.nm!==pk).map(m=>m.nm);
-      const aglM =members.filter(m=>m.origin==='agile'&&m.nm!==pk).map(m=>m.nm);
-      const bothTracks = predM.length>0 && aglM.length>0;   // hybrid: both present, split clearly
-      // representative = the "most baseline" member, for the trigger/why tags
-      let repr=members[0]; members.forEach(m=>{ if(orank(m.origin)<orank(repr.origin)) repr=m; });
-      let tag,cls;
-      if(bothTracks){tag='waterfall + agile';cls='prov';}
-      else if(repr.origin==='base'){tag='baseline';cls='base';}
-      else if(repr.origin==='tier'){tag='T3';cls='tier';}
-      else if(repr.origin==='predictive'){tag='predictive';cls='prov';}
-      else if(repr.origin==='agile'){tag='agile';cls='prov';}
-      else {tag=repr.origin;cls='trig';}
-      const timingTag = recurring?'<span class="tag now">ongoing</span>':(due?'<span class="tag now">this phase</span>':'');
-      const owner = pkgOwner[pk];
-      let ownTag;
-      if(owner==='PMO') ownTag='<span class="tag pmo">PMO</span>';
-      else if(owner==='TARC') ownTag='<span class="tag eao">TARC</span>';
-      else ownTag='<span class="tag eao" title="Routes to '+owner+'">'+owner+'</span>';
-      const whyRef=whyRefFor(repr.origin);
-      const whyTag = whyRef ? '<span class="tag" style="background:#eef2f7;color:#3a5a78;border:1px solid #d6dde6;" title="The question(s) that triggered this document">'+whyRef+'</span>' : '';
-      const contents=members.map(m=>m.nm).filter(n=>n!==pk);
-      let sub='';
-      if(bothTracks){
-        sub='<div class="artsub"><b>Waterfall:</b> '+predM.join(', ')+' &nbsp;&middot;&nbsp; <b>Agile:</b> '+aglM.join(', ')+'</div>';
-      } else if(contents.length){
-        sub='<div class="artsub">includes: '+contents.join(', ')+'</div>';
-      }
-      const validate = extHosted && VALIDATE_WHEN_HOSTED.has(pk);
-      const valTag = validate ? '<span class="tag" style="background:#eef7f0;color:#2c623f;border:1px solid #cfe6d6;" title="EDD validates the existing documentation maintained by '+hostWho+', rather than authoring it">validate existing</span>' : '';
-      if(validate){ sub += '<div class="artsub" style="color:#2c623f;">EDD validates the existing documentation maintained by '+hostWho+' — not authored by EDD.</div>'; }
-      const row=document.createElement('div'); row.className='art'+(due?' due':'');
-      row.innerHTML='<div class="nm"><div class="pkgt">'+pk+'</div>'+sub+'</div>'+timingTag+ownTag+valTag+whyTag+'<span class="tag '+cls+'">'+tag+'</span>';
-      g.appendChild(row);
-    });
+  PHASES.forEach((pname,pi)=>{
+    const dueItems=pkgOrder.filter(pk=>dueIdx[pk]===pi).sort((a,b)=>(pkgPhase[a]-pkgPhase[b])||(pkgIdx[a]-pkgIdx[b]));
+    const planItems=pkgOrder.filter(pk=>LEADTIME_PKGS.has(pk) && dueIdx[pk]>pi && Math.max(0,dueIdx[pk]-2)===pi).sort((a,b)=>(dueIdx[a]-dueIdx[b])||(pkgIdx[a]-pkgIdx[b]));
+    if(!dueItems.length && !planItems.length) return;
+    const g=document.createElement('div'); g.className='artgroup phasegroup'; g.innerHTML='<div class="gh phasehdr">'+pname+'</div>';
+    if(dueItems.length){ const d=document.createElement('div'); d.className='subhdr'; d.textContent='Due this phase'; g.appendChild(d); dueItems.forEach(pk=>{ pkgTotal++; g.appendChild(makeRow(pk,false)); }); }
+    if(planItems.length){ const d=document.createElement('div'); d.className='subhdr plan'; d.textContent='Plan ahead — start now, due later'; g.appendChild(d); planItems.forEach(pk=>{ g.appendChild(makeRow(pk,true)); }); }
     box.appendChild(g);
   });
   document.getElementById('artCount').textContent=pkgTotal+' documents';
