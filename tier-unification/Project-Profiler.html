@@ -2907,11 +2907,26 @@ function saveAsExcel(){
   const _VALIDATE_HOSTED=new Set(['Cloud Documentation','Operations, Support & M&O Plan','Certification & Accreditation (C&A) Package','CDRG Security Engagement','Firewall Connection Request (ITB 7441 + FAD)','SIEM / Elasticsearch Integration','Implementation & Release Readiness']);
   const _extHosted=(state.hosting==='cdt'||state.hosting==='vendor');
   const _hostWho=state.hosting==='cdt'?'CDT':'the vendor';
-  DOCS_CATALOG.forEach(g=>{
-    const _vis=g.items.filter(it=>_docOn(it.trig));
-    if(!_vis.length) return;
-    T.push([{v:g.cat,s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr}]);
-    _vis.forEach(it=>{
+  // Group the Documents checklist into the same three buckets as the on-screen panel:
+  // Initial Project Documentation, subsequent-phase documents, and the service engagements to
+  // plan ahead for. Within a bucket, order by project phase (the Timeline column).
+  const _docBucket = it => (it.nm==='Initial Project Documentation') ? 0 : (it.appr==='PMO' ? 1 : 2);
+  const _PHRD={'Initiate':0,'Initiate / Plan':1,'Plan':2,'Planning':2,'Analysis':3,'Design':4,'Execute':5,'Release':6,'Ongoing':7,'Close':8};
+  const _phrd=tl=>(_PHRD[tl]==null?3:_PHRD[tl]);
+  const _allVis=[];
+  DOCS_CATALOG.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if(_docOn(it.trig)) _allVis.push({it:it, idx:gi*100+ii}); }));
+  const _DOCBK=[
+    ['Initial Project Documentation','Start these at project initiation.'],
+    ['Documentation required in subsequent phases','Produced by the PM / delivery team across planning, execution, and closeout.'],
+    ['Service engagements & dependencies \u2014 plan ahead','Specialist reviews and services that execute later but need advance planning and lead time.']
+  ];
+  const _bkHdrTidx=[];
+  _DOCBK.forEach((bk,bi)=>{
+    const items=_allVis.filter(x=>_docBucket(x.it)===bi).sort((a,b)=>(_phrd(a.it.tl)-_phrd(b.it.tl))||(a.idx-b.idx));
+    if(!items.length) return;
+    _bkHdrTidx.push(T.length);
+    T.push([{v:bk[0]+' \u2014 '+bk[1],s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr}]);
+    items.forEach(({it})=>{
       const z=(T.length%2===0); const base=z?cellZ:cell; const own = it.appr==='PMO' ? pmoFill : tarcFill;
       const _val = _extHosted && _VALIDATE_HOSTED.has(it.nm);
       const _note = _val ? ('Validate existing \u2014 EDD validates the documentation maintained by '+_hostWho+' rather than authoring it. '+(it.note||'')) : (it.note||'');
@@ -2923,7 +2938,7 @@ function saveAsExcel(){
   T.push([{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
   T.push([{v:'Download the official CA-PMF templates for these artifacts: https://www.capmf.cdt.ca.gov/Templates.html',s:{font:{name:F,italic:true,sz:8,color:{rgb:'9AA0A6'}},alignment:{wrapText:true,vertical:'top'}}},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
   { const ch=withChrome(T,10,'Documents',4); const aWs=makeSheet(ch.rows,[34,30,11,13,24,6,22,13,40,14],ch.merges,ch.rowH);
-    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,9)]);
+    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,9)]).concat(_bkHdrTidx.map(k=>M(k+1,0,k+1,9)));
     aWs['!autofilter']={ref:'A3:J'+(_docLast+1)};
     XLSX.utils.book_append_sheet(wb, aWs, 'Documents'); }
 
