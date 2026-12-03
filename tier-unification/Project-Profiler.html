@@ -1862,9 +1862,15 @@ function buildArtifacts(tier, flags){
     {key:'engagements', title:'Service engagements & dependencies — plan ahead', desc:'Specialist reviews and services that execute later but need advance planning and lead time.'}
   ];
   const bucketOf=pk => (pk==='Initial Project Documentation') ? 'initial' : (pkgOwner[pk]==='PMO' ? 'subsequent' : 'engagements');
+  // Order packages within a bucket by project phase (not emission order), so e.g. the PMP
+  // and Delivery Approach (Plan) sort ahead of Implementation, Status, and Closeout.
+  const PHR={'Initiate':0,'Initiate / Plan':1,'Plan':2,'Planning':2,'Analysis':3,'Design':4,'Execute':5,'Release':6,'Ongoing':7,'Close':8};
+  const phrOf=ph=>(PHR[ph]==null?3:PHR[ph]);
+  const pkgPhase={}, pkgIdx={};
+  pkgOrder.forEach((pk,i)=>{ pkgIdx[pk]=i; pkgPhase[pk]=Math.min.apply(null, pkgMembers[pk].map(m=>phrOf(m.ph))); });
   let pkgTotal=0;
   BUCKETS.forEach(bk=>{
-    const pks=pkgOrder.filter(pk=>bucketOf(pk)===bk.key); if(!pks.length)return;
+    const pks=pkgOrder.filter(pk=>bucketOf(pk)===bk.key).sort((a,b)=>(pkgPhase[a]-pkgPhase[b])||(pkgIdx[a]-pkgIdx[b])); if(!pks.length)return;
     const g=document.createElement('div'); g.className='artgroup'; g.innerHTML='<div class="gh">'+bk.title+'</div><div class="ghsub">'+bk.desc+'</div>';
     pks.forEach(pk=>{
       pkgTotal++;
