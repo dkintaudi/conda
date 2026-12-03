@@ -1865,11 +1865,17 @@ function buildArtifacts(tier, flags){
   // within each phase show what is DUE in that phase vs what to PLAN / start now because it is
   // due later and has significant lead time (security, cloud, testing, procurement — plus TARC,
   // anticipated early). A lead-time item plans ahead for up to two phases before it comes due.
-  const LEADTIME_PKGS=new Set(['TARC Review','Certification & Accreditation (C&A) Package','CDRG Security Engagement','SIEM / Elasticsearch Integration','Firewall Connection Request (ITB 7441 + FAD)','Risk Assessment & Risk Acceptance','Cloud Engagement','Cloud Documentation','Enterprise / End-to-End Testing (ETS) Engagement','Procurement & Vendor Package']);
+  const LEADTIME_PKGS=new Set(['TARC Review','Certification & Accreditation (C&A) Package','Privacy Threshold / Impact Assessment (PTA / PIA)','CDRG Security Engagement','SIEM / Elasticsearch Integration','Firewall Connection Request (ITB 7441 + FAD)','Risk Assessment & Risk Acceptance','Cloud Engagement','Cloud Documentation','Enterprise / End-to-End Testing (ETS) Engagement','Procurement & Vendor Package']);
+  // Long-span items: started at Concept, worked through development, and completed before release
+  // (not a quick early deliverable). They start now, stay in progress, and come due before release.
+  const LONG_SPAN=new Set(['Certification & Accreditation (C&A) Package','Privacy Threshold / Impact Assessment (PTA / PIA)']);
+  const DUE_OVERRIDE={'Certification & Accreditation (C&A) Package':4,'Privacy Threshold / Impact Assessment (PTA / PIA)':4};
   const PHASES=['Concept','Initiate','Plan','Analysis & Design','Build, Test & Deploy','Close'];
   const phaseIdxOfRank=r=> (r<0?0 : (r<=1?1 : (r===2?2 : ((r===3||r===4)?3 : (r>=8?5 : 4)))));
   const dueIdx={};
-  pkgOrder.forEach(pk=>{ dueIdx[pk]=phaseIdxOfRank(pkgPhase[pk]); });
+  pkgOrder.forEach(pk=>{ dueIdx[pk]=(DUE_OVERRIDE[pk]!=null)?DUE_OVERRIDE[pk]:phaseIdxOfRank(pkgPhase[pk]); });
+  // where a lead-time item first appears to be started: long-span items from Concept; others ~2 phases before due
+  const startIdxOf=pk=> LONG_SPAN.has(pk)?0:Math.max(0,dueIdx[pk]-2);
   // one document row, reused by the "due" and "plan ahead" sub-lists
   const makeRow=(pk, planAhead)=>{
     const members=pkgMembers[pk];
@@ -1885,7 +1891,11 @@ function buildArtifacts(tier, flags){
     else if(repr.origin==='predictive'){tag='predictive';cls='prov';}
     else if(repr.origin==='agile'){tag='agile';cls='prov';}
     else {tag=repr.origin;cls='trig';}
-    const timingTag = planAhead ? '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Due in a later phase — begin it now because it has lead time">plan ahead · due '+PHASES[dueIdx[pk]]+'</span>' : (recurring?'<span class="tag now">ongoing</span>':'');
+    const timingTag = planAhead
+      ? ( LONG_SPAN.has(pk)
+          ? '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Started now, worked through development, and completed before release">start now · ongoing · due before release</span>'
+          : '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Due in a later phase — begin it now because it has lead time">plan ahead · due '+PHASES[dueIdx[pk]]+'</span>' )
+      : (recurring?'<span class="tag now">ongoing</span>':'');
     const owner = pkgOwner[pk];
     let ownTag;
     if(owner==='PMO') ownTag='<span class="tag pmo">PMO</span>';
@@ -1907,7 +1917,7 @@ function buildArtifacts(tier, flags){
   let pkgTotal=0;
   PHASES.forEach((pname,pi)=>{
     const dueItems=pkgOrder.filter(pk=>dueIdx[pk]===pi).sort((a,b)=>(pkgPhase[a]-pkgPhase[b])||(pkgIdx[a]-pkgIdx[b]));
-    const planItems=pkgOrder.filter(pk=>LEADTIME_PKGS.has(pk) && dueIdx[pk]>pi && Math.max(0,dueIdx[pk]-2)===pi).sort((a,b)=>(dueIdx[a]-dueIdx[b])||(pkgIdx[a]-pkgIdx[b]));
+    const planItems=pkgOrder.filter(pk=>LEADTIME_PKGS.has(pk) && dueIdx[pk]>pi && startIdxOf(pk)===pi).sort((a,b)=>(dueIdx[a]-dueIdx[b])||(pkgIdx[a]-pkgIdx[b]));
     if(!dueItems.length && !planItems.length) return;
     const g=document.createElement('div'); g.className='artgroup phasegroup'; g.innerHTML='<div class="gh phasehdr">'+pname+'</div>';
     if(dueItems.length){ const d=document.createElement('div'); d.className='subhdr'; d.textContent='Due this phase'; g.appendChild(d); dueItems.forEach(pk=>{ pkgTotal++; g.appendChild(makeRow(pk,false)); }); }
