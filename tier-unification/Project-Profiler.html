@@ -2910,7 +2910,7 @@ function saveAsExcel(){
   ];
   const T=[
     [{v:'The PM is accountable for this documentation set: the PM completes the PMO documents, and the System Owner completes & files each specialist document, with the owning team in the Approver column reviewing and approving. Filter the Approver / Requirement / Status columns to see who approves what and track completion.    A checklist the PM reviews and marks up. "Document / Engagement" includes both required artifacts and the enterprise front door when a division/team engagement is required. Requirement = Required (every project, or always once its trigger applies) or As Needed (depends on the project — applies only when a specific situation arises, e.g., AI, a new product, non-standard software). "Why included" names the question(s) that pulled each item in. Approver/Advise names the team that approves or advises. ESPMO Interlock Agreement is a checkbox (☐ = no, ☑ = yes). Status tracks progress; Notes is free-text; PM Consolidation groups templates to combine (same number = merged).    Agile & Hybrid note: every project — Agile included — moves through the same governance phases (Initiate → Plan → Execute → Close) and still has requirements; in Agile they take the form of a Product Vision, Product Backlog, and user stories / acceptance criteria rather than a single up-front specification. The delivery approach changes how the work is done, not whether these phases and documents apply.',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow}],
-    [{v:'Document / Engagement',s:colhdr},{v:'Approver / Advise',s:colhdr},{v:'Timeline',s:colhdr},{v:'Requirement',s:colhdr},{v:'Why included (which question)',s:colhdr},{v:'Count',s:colhdr},{v:'ESPMO Interlock Agreement',s:colhdr},{v:'Status',s:colhdr},{v:'Notes',s:colhdr},{v:'PM Consolidation',s:colhdr}]
+    [{v:'Document / Engagement',s:colhdr},{v:'Approver / Advise',s:colhdr},{v:'Timeline',s:colhdr},{v:'Requirement',s:colhdr},{v:'Why included (which question)',s:colhdr},{v:'Count',s:colhdr},{v:'ESPMO Interlock Agreement',s:colhdr},{v:'Status',s:colhdr},{v:'What’s inside (includes)',s:colhdr},{v:'PM Consolidation',s:colhdr}]
   ];
   let docNo=0;
   // Same derived flags the recommendations use (PAL determination; security also fires from
@@ -2922,44 +2922,30 @@ function saveAsExcel(){
   const _VALIDATE_HOSTED=new Set(['Cloud Documentation','Operations, Support & M&O Plan','Certification & Accreditation (C&A) Package','CDRG Security Engagement','Firewall Connection Request (ITB 7441 + FAD)','SIEM / Elasticsearch Integration','Implementation & Release Readiness']);
   const _extHosted=(state.hosting==='cdt'||state.hosting==='vendor');
   const _hostWho=state.hosting==='cdt'?'CDT':'the vendor';
-  // Group the Documents checklist by SDLC phase, and within each phase split into what is DUE in
-  // that phase vs what to PLAN / start now because it is due later (engagements with lead time:
-  // EA/AI, Cloud, TARC, security, testing, procurement \u2014 plus C&A and Privacy, long-span items
-  // started at Initiation and completed before release). Mirrors the on-screen roadmap.
+  // Concise package checklist: ONE row per triggered package (the consolidated document), sorted
+  // by phase, with what is inside each package shown in the "What's inside" column (its member
+  // documents). The phase-by-phase roadmap (due vs plan-ahead) lives in the on-screen view.
   const _PHRD={'Concept':-1,'Initiate':0,'Initiate / Plan':1,'Plan':2,'Planning':2,'Analysis':3,'Design':4,'Execute':5,'Release':6,'Ongoing':7,'Close':8};
   const _phrd=tl=>(_PHRD[tl]==null?3:_PHRD[tl]);
-  const _PHIDX=r=> (r<0?0 : (r<=1?1 : (r===2?2 : ((r===3||r===4)?3 : (r>=8?5 : 4)))));
-  const _PHNAMES=['Concept','Initiate','Plan','Analysis & Design','Build, Test & Deploy','Close'];
-  const _LEAD=new Set(['EA / AI Engagement','Cloud Engagement','TARC Review','Certification & Accreditation (C&A) Package','Privacy Threshold / Impact Assessment (PTA / PIA)','CDRG Security Engagement','SIEM / Elasticsearch Integration','Firewall Connection Request (ITB 7441 + FAD)','Risk Assessment & Risk Acceptance','Cloud Documentation','Enterprise / End-to-End Testing (ETS) Engagement','Procurement & Vendor Package']);
-  const _LONG=new Set(['Certification & Accreditation (C&A) Package','Privacy Threshold / Impact Assessment (PTA / PIA)']);
-  const _DUEOVR={'Certification & Accreditation (C&A) Package':4,'Privacy Threshold / Impact Assessment (PTA / PIA)':4};
-  const subHdr ={font:{name:F,bold:true,sz:8.5,color:{rgb:'5A6472'}},fill:{fgColor:{rgb:'EFEDE6'}},alignment:{vertical:'center'}};
-  const subHdrP={font:{name:F,bold:true,sz:8.5,color:{rgb:'8A5A1E'}},fill:{fgColor:{rgb:'F3ECDC'}},alignment:{vertical:'center'}};
+  // what's inside each package, from the on-screen member artifacts (buildArtifacts ran just above)
+  const _contents={};
+  (window.__ARTIFACTS_FULL||[]).forEach(a=>{ const pk=PACKAGE_OF[a.nm]||a.nm; if(pk!==a.nm){ (_contents[pk]=_contents[pk]||[]).push(a.nm); } });
   const _allVis=[];
-  DOCS_CATALOG.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if(_docOn(it.trig)) _allVis.push({it:it, idx:gi*100+ii, due:(_DUEOVR[it.nm]!=null?_DUEOVR[it.nm]:_PHIDX(_phrd(it.tl)))}); }));
-  const _startIdx=x=> _LONG.has(x.it.nm)?1:Math.max(0,x.due-2);
-  const _hdrTidx=[], _subTidx=[];
-  const _emitRow=(it,planAhead)=>{
+  DOCS_CATALOG.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if(_docOn(it.trig)) _allVis.push({it:it, idx:gi*100+ii}); }));
+  _allVis.sort((a,b)=>(_phrd(a.it.tl)-_phrd(b.it.tl))||(a.idx-b.idx));
+  _allVis.forEach(({it})=>{
     const z=(T.length%2===0); const base=z?cellZ:cell; const own = it.appr==='PMO' ? pmoFill : tarcFill;
     const _val = _extHosted && _VALIDATE_HOSTED.has(it.nm);
-    const _note = _val ? ('Validate existing \u2014 EDD validates the documentation maintained by '+_hostWho+' rather than authoring it. '+(it.note||'')) : (it.note||'');
-    const _status = planAhead ? (_LONG.has(it.nm) ? 'Start now \u00b7 ongoing \u00b7 due before release' : 'Plan ahead \u00b7 due '+_PHNAMES[(_DUEOVR[it.nm]!=null?_DUEOVR[it.nm]:_PHIDX(_phrd(it.tl)))]) : (_val ? 'Validate existing' : 'Planned');
+    const _inside = (_contents[it.nm] && _contents[it.nm].length) ? ('Includes: '+_contents[it.nm].join(', ')) : (it.note||'');
+    const _note = _val ? ('Validate existing \u2014 EDD validates the documentation maintained by '+_hostWho+' rather than authoring it. '+_inside) : _inside;
+    const _status = _val ? 'Validate existing' : 'Planned';
     T.push([{v:it.nm,s:z?cellZ:cell},{v:it.appr,s:own},{v:it.tl,s:base},{v:it.req,s:base},{v:it.why,s:base},{v:(++docNo),s:z?numCZ:numC},{v:'\u2610',s:z?numCZ:numC},{v:_status,s:base},{v:_note,s:base},{v:'',s:z?numCZ:numC}]);
-  };
-  _PHNAMES.forEach((pname,pi)=>{
-    const dueItems=_allVis.filter(x=>x.due===pi).sort((a,b)=>a.idx-b.idx);
-    const planItems=_allVis.filter(x=>_LEAD.has(x.it.nm) && x.due>pi && _startIdx(x)===pi).sort((a,b)=>(a.due-b.due)||(a.idx-b.idx));
-    if(!dueItems.length && !planItems.length) return;
-    _hdrTidx.push(T.length);
-    T.push([{v:pname,s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr}]);
-    if(dueItems.length){ _subTidx.push(T.length); T.push([{v:'Due this phase',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr},{v:'',s:subHdr}]); dueItems.forEach(x=>_emitRow(x.it,false)); }
-    if(planItems.length){ _subTidx.push(T.length); T.push([{v:'Plan ahead \u2014 start now, due later',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP},{v:'',s:subHdrP}]); planItems.forEach(x=>_emitRow(x.it,true)); }
   });
   const _docLast=T.length;
   T.push([{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
   T.push([{v:'Download the official CA-PMF templates for these artifacts: https://www.capmf.cdt.ca.gov/Templates.html',s:{font:{name:F,italic:true,sz:8,color:{rgb:'9AA0A6'}},alignment:{wrapText:true,vertical:'top'}}},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
   { const ch=withChrome(T,10,'Documents',4); const aWs=makeSheet(ch.rows,[34,30,11,13,24,6,22,13,40,14],ch.merges,ch.rowH);
-    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,9)]).concat(_hdrTidx.concat(_subTidx).map(k=>M(k+1,0,k+1,9)));
+    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,9)]);
     aWs['!autofilter']={ref:'A3:J'+(_docLast+1)};
     XLSX.utils.book_append_sheet(wb, aWs, 'Documents'); }
 
