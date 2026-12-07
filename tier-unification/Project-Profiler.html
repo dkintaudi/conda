@@ -243,11 +243,13 @@
   .phasegroup{margin-bottom:16px;}
   .art{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;color:var(--ink-soft);border-bottom:1px dotted var(--line-soft);}
   .art:last-child{border-bottom:none;}
-  .art{align-items:flex-start;}
-  .art .nm{flex:1;}
+  .art{display:block;}
+  .arttags{margin-top:4px;}
+  .arttags .tag{margin:0 6px 4px 0;}
   .art.due .nm{color:var(--ink);font-weight:600;}
   .art .nm .artsub{font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;line-height:1.35;}
-  .tag{font-family:"IBM Plex Mono","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:5px;white-space:nowrap;}
+  .tag{display:inline-block;vertical-align:top;font-family:"IBM Plex Mono","Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;font-size:9.5px;font-weight:600;padding:2px 6px;border-radius:5px;white-space:nowrap;}
+  .tag.twrap,.tag.eao{white-space:normal;}
   .tag.base{background:#eef0ec;color:#5a6b5f;}
   .tag.tier{background:var(--t2-bg);color:var(--t2);}
   .tag.trig{background:var(--flag-bg);color:var(--flag);}
@@ -1896,8 +1898,8 @@ function buildArtifacts(tier, flags){
     else {tag=repr.origin;cls='trig';}
     const timingTag = planAhead
       ? ( LONG_SPAN.has(pk)
-          ? '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Started now, worked through development, and completed before release">start now · ongoing · due before release</span>'
-          : '<span class="tag" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Due in a later phase — begin it now because it has lead time">plan ahead · due '+PHASES[dueIdx[pk]]+'</span>' )
+          ? '<span class="tag twrap" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Started now, worked through development, and completed before release">start now · ongoing · due before release</span>'
+          : '<span class="tag twrap" style="background:#f3ecdc;color:#8a5a1e;border:1px solid #e6d7b8;" title="Due in a later phase — begin it now because it has lead time">plan ahead · due '+PHASES[dueIdx[pk]]+'</span>' )
       : (recurring?'<span class="tag now">ongoing</span>':'');
     const owner = pkgOwner[pk];
     let ownTag;
@@ -1905,16 +1907,16 @@ function buildArtifacts(tier, flags){
     else if(owner==='TARC') ownTag='<span class="tag eao">TARC</span>';
     else ownTag='<span class="tag eao" title="Routes to '+owner+'">'+owner+'</span>';
     const whyRef=whyRefFor(repr.origin);
-    const whyTag = whyRef ? '<span class="tag" style="background:#eef2f7;color:#3a5a78;border:1px solid #d6dde6;" title="The question(s) that triggered this document">'+whyRef+'</span>' : '';
+    const whyTag = whyRef ? '<span class="tag twrap" style="background:#eef2f7;color:#3a5a78;border:1px solid #d6dde6;" title="The question(s) that triggered this document">'+whyRef+'</span>' : '';
     const contents=members.map(m=>m.nm).filter(n=>n!==pk);
     let sub='';
     if(bothTracks){ sub='<div class="artsub"><b>Waterfall:</b> '+predM.join(', ')+' &nbsp;&middot;&nbsp; <b>Agile:</b> '+aglM.join(', ')+'</div>'; }
     else if(contents.length){ sub='<div class="artsub">includes: '+contents.join(', ')+'</div>'; }
     const validate = extHosted && VALIDATE_WHEN_HOSTED.has(pk);
-    const valTag = validate ? '<span class="tag" style="background:#eef7f0;color:#2c623f;border:1px solid #cfe6d6;" title="EDD validates the existing documentation maintained by '+hostWho+', rather than authoring it">validate existing</span>' : '';
+    const valTag = validate ? '<span class="tag twrap" style="background:#eef7f0;color:#2c623f;border:1px solid #cfe6d6;" title="EDD validates the existing documentation maintained by '+hostWho+', rather than authoring it">validate existing</span>' : '';
     if(validate){ sub += '<div class="artsub" style="color:#2c623f;">EDD validates the existing documentation maintained by '+hostWho+' — not authored by EDD.</div>'; }
     const row=document.createElement('div'); row.className='art'+(planAhead?'':' due');
-    row.innerHTML='<div class="nm"><div class="pkgt">'+pk+'</div>'+sub+'</div>'+timingTag+ownTag+valTag+whyTag+'<span class="tag '+cls+'">'+tag+'</span>';
+    row.innerHTML='<div class="nm"><div class="pkgt">'+pk+'</div>'+sub+'</div><div class="arttags">'+timingTag+ownTag+valTag+whyTag+'<span class="tag '+cls+'">'+tag+'</span></div>';
     return row;
   };
   let pkgTotal=0;
@@ -2909,7 +2911,7 @@ function saveAsExcel(){
     ]},
   ];
   const T=[
-    [{v:'The PM is accountable for this documentation set: the PM completes the PMO documents, and the System Owner completes & files each specialist document, with the owning team in the Approver column reviewing and approving. Filter the Approver / Requirement / Status columns to see who approves what and track completion.    A checklist the PM reviews and marks up. "Document / Engagement" includes both required artifacts and the enterprise front door when a division/team engagement is required. Requirement = Required (every project, or always once its trigger applies) or As Needed (depends on the project — applies only when a specific situation arises, e.g., AI, a new product, non-standard software). "Why included" names the question(s) that pulled each item in. Approver/Advise names the team that approves or advises. ESPMO Interlock Agreement is a checkbox (☐ = no, ☑ = yes). Status tracks progress; Notes is free-text; PM Consolidation groups templates to combine (same number = merged).    Agile & Hybrid note: every project — Agile included — moves through the same governance phases (Initiate → Plan → Execute → Close) and still has requirements; in Agile they take the form of a Product Vision, Product Backlog, and user stories / acceptance criteria rather than a single up-front specification. The delivery approach changes how the work is done, not whether these phases and documents apply.',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow}],
+    [{v:'The PM is accountable for this documentation set: the PM completes the PMO documents, and the System Owner completes & files each specialist document, with the owning team in the Approver column reviewing and approving. Filter the Approver / Requirement / Status columns to see who approves what and track completion.    A checklist the PM reviews and marks up. "Document / Engagement" includes both required artifacts and the enterprise front door when a division/team engagement is required. Requirement = Required (every project, or always once its trigger applies) or As Needed (depends on the project — applies only when a specific situation arises, e.g., AI, a new product, non-standard software). "Why included" names the question(s) that pulled each item in. Approver/Advise names the team that approves or advises. ESPMO Interlock Agreement is a checkbox (☐ = no, ☑ = yes). Status tracks progress; Notes is free-text; PM Consolidation groups templates to combine (same number = merged).    Rows are grouped by SDLC phase; within each phase, "Due this phase" lists what is completed then, and "Plan ahead — start now, due later" lists lead-time engagements begun that phase but completed in a later one (marked → in the Count column and counted once, in their due phase).    Agile & Hybrid note: every project — Agile included — moves through the same governance phases (Initiate → Plan → Execute → Close) and still has requirements; in Agile they take the form of a Product Vision, Product Backlog, and user stories / acceptance criteria rather than a single up-front specification. The delivery approach changes how the work is done, not whether these phases and documents apply.',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow}],
     [{v:'Document / Engagement',s:colhdr},{v:'Approver / Advise',s:colhdr},{v:'Start in (phase)',s:colhdr},{v:'Requirement',s:colhdr},{v:'Why included (which question)',s:colhdr},{v:'Count',s:colhdr},{v:'ESPMO Interlock Agreement',s:colhdr},{v:'Status',s:colhdr},{v:'What’s inside (includes)',s:colhdr},{v:'Due in (phase)',s:colhdr}]
   ];
   let docNo=0;
@@ -2922,9 +2924,9 @@ function saveAsExcel(){
   const _VALIDATE_HOSTED=new Set(['Cloud Documentation','Operations, Support & M&O Plan','Certification & Accreditation (C&A) Package','CDRG Security Engagement','Firewall Connection Request (ITB 7441 + FAD)','SIEM / Elasticsearch Integration','Implementation & Release Readiness']);
   const _extHosted=(state.hosting==='cdt'||state.hosting==='vendor');
   const _hostWho=state.hosting==='cdt'?'CDT':'the vendor';
-  // Concise package checklist: ONE row per triggered package (the consolidated document), sorted
-  // by phase, with what is inside each package shown in the "What's inside" column (its member
-  // documents). The phase-by-phase roadmap (due vs plan-ahead) lives in the on-screen view.
+  // Package checklist grouped by SDLC phase, mirroring the on-screen roadmap: each phase has a
+  // "Due this phase" band and a "Plan ahead" band, with what is inside each package shown in the
+  // "What's inside" column (its member documents).
   const _PHRD={'Concept':-1,'Initiate':0,'Initiate / Plan':1,'Plan':2,'Planning':2,'Analysis':3,'Design':4,'Execute':5,'Release':6,'Ongoing':7,'Close':8};
   const _phrd=tl=>(_PHRD[tl]==null?3:_PHRD[tl]);
   // what's inside each package, from the on-screen member artifacts (buildArtifacts ran just above)
@@ -2940,24 +2942,35 @@ function saveAsExcel(){
   DOCS_CATALOG.forEach((g,gi)=>g.items.forEach((it,ii)=>{ if(_docOn(it.trig)) _allVis.push({it:it, idx:gi*100+ii}); }));
   // per-package timing: which phase it is DUE in, and which phase it should be STARTED in
   _allVis.forEach(x=>{ const it=x.it; x.recur=(it.tl==='Ongoing');
-    x.dueI = x.recur?2 : ((_DUEOVR[it.nm]!=null)?_DUEOVR[it.nm]:_PHIDX(_phrd(it.tl)));
+    x.dueI = x.recur?_PHIDX(_phrd('Ongoing')) : ((_DUEOVR[it.nm]!=null)?_DUEOVR[it.nm]:_PHIDX(_phrd(it.tl)));
     x.dueName = x.recur?'Ongoing (throughout)' : _PHNAMES[x.dueI];
     x.startI = x.recur?2 : (_LONG.has(it.nm)?1 : (_LEAD.has(it.nm)?Math.max(0,x.dueI-2) : x.dueI));
     x.startName = _PHNAMES[x.startI];
   });
-  // broken down by SDLC phase (grouped by the phase each package is due in); one row per package
+  // broken down by SDLC phase; within each phase, two sub-bands that mirror the on-screen roadmap:
+  // "Due this phase" (completed here) and "Plan ahead \u2014 start now, due later" (lead-time engagements
+  // begun here but due in a later phase). Lead-time items therefore appear twice: once as plan-ahead
+  // in the phase they are started, once as due in the phase they are completed. The Count / checkbox
+  // is only on the DUE appearance, so each deliverable is counted once.
   const _phHdrTidx=[];
+  const _band=(txt,sty)=>{ _phHdrTidx.push(T.length); const r=[]; for(let i=0;i<10;i++)r.push({v:(i===0?txt:''),s:sty}); T.push(r); };
+  const _subDue={font:{name:F,bold:true,sz:8.5,color:{rgb:'4A5A50'}},fill:{fgColor:{rgb:'E7ECE8'}},alignment:{vertical:'center'}};
+  const _subPlan={font:{name:F,bold:true,sz:8.5,color:{rgb:'8A5A1E'}},fill:{fgColor:{rgb:'F3ECDC'}},alignment:{vertical:'center'}};
+  const _mkRow=(x,counted)=>{ const it=x.it; const z=(T.length%2===0); const base=z?cellZ:cell; const own = it.appr==='PMO' ? pmoFill : tarcFill;
+    const _val = _extHosted && _VALIDATE_HOSTED.has(it.nm);
+    const _inside = (_contents[it.nm] && _contents[it.nm].length) ? ('Includes: '+_contents[it.nm].join(', ')) : (it.note||'');
+    const _status = _val ? 'Validate existing' : (counted ? 'Planned' : 'Start now');
+    const numV = counted ? (++docNo) : '';
+    const boxV = counted ? '\u2610' : '\u2192';
+    T.push([{v:it.nm,s:z?cellZ:cell},{v:it.appr,s:own},{v:x.startName,s:base},{v:it.req,s:base},{v:it.why,s:base},{v:numV,s:z?numCZ:numC},{v:boxV,s:z?numCZ:numC},{v:_status,s:base},{v:_inside,s:base},{v:x.dueName,s:base}]);
+  };
   _PHNAMES.forEach((pname,pi)=>{
-    const items=_allVis.filter(x=>x.dueI===pi).sort((a,b)=>a.idx-b.idx);
-    if(!items.length) return;
-    _phHdrTidx.push(T.length);
-    T.push([{v:pname,s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr},{v:'',s:catHdr}]);
-    items.forEach(x=>{ const it=x.it; const z=(T.length%2===0); const base=z?cellZ:cell; const own = it.appr==='PMO' ? pmoFill : tarcFill;
-      const _val = _extHosted && _VALIDATE_HOSTED.has(it.nm);
-      const _inside = (_contents[it.nm] && _contents[it.nm].length) ? ('Includes: '+_contents[it.nm].join(', ')) : (it.note||'');
-      const _status = _val ? 'Validate existing' : 'Planned';
-      T.push([{v:it.nm,s:z?cellZ:cell},{v:it.appr,s:own},{v:x.startName,s:base},{v:it.req,s:base},{v:it.why,s:base},{v:(++docNo),s:z?numCZ:numC},{v:'\u2610',s:z?numCZ:numC},{v:_status,s:base},{v:_inside,s:base},{v:x.dueName,s:base}]);
-    });
+    const dueItems=_allVis.filter(x=>x.dueI===pi).sort((a,b)=>a.idx-b.idx);
+    const planItems=_allVis.filter(x=>_LEAD.has(x.it.nm) && x.dueI>pi && x.startI===pi).sort((a,b)=>(a.dueI-b.dueI)||(a.idx-b.idx));
+    if(!dueItems.length && !planItems.length) return;
+    _band(pname, catHdr);
+    if(dueItems.length){ _band('Due this phase', _subDue); dueItems.forEach(x=>_mkRow(x,true)); }
+    if(planItems.length){ _band('Plan ahead \u2014 start now, due later', _subPlan); planItems.forEach(x=>_mkRow(x,false)); }
   });
   const _docLast=T.length;
   T.push([{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
