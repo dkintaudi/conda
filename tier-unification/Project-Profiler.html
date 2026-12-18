@@ -2912,8 +2912,8 @@ function saveAsExcel(){
     ]},
   ];
   const T=[
-    [{v:'The PM is accountable for this documentation set: the PM completes the PMO documents, and the System Owner completes & files each specialist document, with the owning team in the Approver column reviewing and approving. Filter the Approver / Requirement / Status columns to see who approves what and track completion.    A checklist the PM reviews and marks up. "Deliverable" includes both required artifacts and the enterprise front door when a division/team engagement is required. Requirement = Required (every project, or always once its trigger applies) or As Needed (depends on the project — applies only when a specific situation arises, e.g., AI, a new product, non-standard software). "Why included" names the question(s) that pulled each item in. Approver / Advise (shared with) names the team that approves, advises, or that the deliverable is shared with. ESPMO Interlock Agreement is a checkbox (☐ = no, ☑ = yes). Status tracks progress; Comments is free-text for reviewer notes; Count groups templates to combine (same number = merged).    Each deliverable is one row, with what is inside it shown right next to its name. The Phase column shows when each deliverable happens — a single phase, or "start → due" for lead-time engagements (security, cloud, testing, procurement) that begin earlier than they are due; filter it to see the deliverables tied to a phase.    Agile & Hybrid note: every project — Agile included — moves through the same governance phases (Initiate → Plan → Execute → Close) and still has requirements; in Agile they take the form of a Product Vision, Product Backlog, and user stories / acceptance criteria rather than a single up-front specification. The delivery approach changes how the work is done, not whether these phases and documents apply.',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow}],
-    [{v:'Deliverable',s:colhdr},{v:'What’s inside (includes)',s:colhdr},{v:'Approver / Advise (shared with)',s:colhdr},{v:'Phase',s:colhdr},{v:'Requirement',s:colhdr},{v:'Why included (which question)',s:colhdr},{v:'Count',s:colhdr},{v:'ESPMO Interlock Agreement',s:colhdr},{v:'Status',s:colhdr},{v:'Comments',s:colhdr}]
+    [{v:'The PM is accountable for this documentation set: the PM completes the PMO documents, and the System Owner completes & files each specialist document, with the owning team in the Approver column reviewing and approving. Filter the Approver / Requirement / Status columns to see who approves what and track completion.    A checklist the PM reviews and marks up. "Deliverable" includes both required artifacts and the enterprise front door when a division/team engagement is required. Requirement = Required (every project, or always once its trigger applies) or As Needed (depends on the project — applies only when a specific situation arises, e.g., AI, a new product, non-standard software). "Why included" names the question(s) that pulled each item in. Approver / Advise (shared with) names the team that approves, advises, or that the deliverable is shared with. ESPMO Interlock Agreement is a checkbox (☐ = no, ☑ = yes). Status tracks progress; Comments is free-text for reviewer notes; Count groups templates to combine (same number = merged).    Each deliverable is one row, with what is inside it shown right next to its name. "Start in (phase)" says when to BEGIN a deliverable and "Due in (phase)" when it is DUE — lead-time engagements (security, cloud, testing, procurement) start earlier than they are due. Filter either column to see the deliverables for a phase.    Agile & Hybrid note: every project — Agile included — moves through the same governance phases (Initiate → Plan → Execute → Close) and still has requirements; in Agile they take the form of a Product Vision, Product Backlog, and user stories / acceptance criteria rather than a single up-front specification. The delivery approach changes how the work is done, not whether these phases and documents apply.',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow},{v:'',s:noteRow}],
+    [{v:'Deliverable',s:colhdr},{v:'What’s inside (includes)',s:colhdr},{v:'Approver / Advise (shared with)',s:colhdr},{v:'Start in (phase)',s:colhdr},{v:'Due in (phase)',s:colhdr},{v:'Requirement',s:colhdr},{v:'Why included (which question)',s:colhdr},{v:'Count',s:colhdr},{v:'ESPMO Interlock Agreement',s:colhdr},{v:'Status',s:colhdr},{v:'Comments',s:colhdr}]
   ];
   let docNo=0;
   // Same derived flags the recommendations use (PAL determination; security also fires from
@@ -2948,25 +2948,24 @@ function saveAsExcel(){
     x.startI = x.recur?2 : (_LONG.has(it.nm)?1 : (_LEAD.has(it.nm)?Math.max(0,x.dueI-2) : x.dueI));
     x.startName = _PHNAMES[x.startI];
   });
-  // Flat, filterable deliverable list: ONE row per package. One "Phase" column (col D) shows a single
-  // phase, or "start \u2192 due" for lead-time engagements that begin earlier than they are due; it is an
-  // AutoFilter column, so you can filter it to see the deliverables tied to a phase. "What's inside"
-  // sits next to the Deliverable, and "Comments" (col J) is a free-text column for reviewer notes.
+  // Flat, filterable deliverable list: ONE row per package. "Start in (phase)" (col D) says when to
+  // begin it and "Due in (phase)" (col E) when it is due; both are AutoFilter columns, so you can
+  // filter Start-in to see what should begin in a phase or Due-in to see what is due in a phase.
+  // "What's inside" sits next to the Deliverable, and "Comments" (col K) is free-text for reviewer notes.
   // Sorted start-phase then due-phase so it reads in roughly chronological order by default.
   _allVis.sort((a,b)=>(a.startI-b.startI)||(a.dueI-b.dueI)||(a.idx-b.idx));
   _allVis.forEach(x=>{ const it=x.it; const z=(T.length%2===0); const base=z?cellZ:cell; const own = it.appr==='PMO' ? pmoFill : tarcFill;
     const _val = _extHosted && _VALIDATE_HOSTED.has(it.nm);
     const _inside = (_contents[it.nm] && _contents[it.nm].length) ? ('Includes: '+_contents[it.nm].join(', ')) : (it.note||'');
     const _status = _val ? 'Validate existing' : 'Planned';
-    const _phase = (x.startName===x.dueName) ? x.dueName : (x.startName+' \u2192 '+x.dueName);
-    T.push([{v:it.nm,s:z?cellZ:cell},{v:_inside,s:base},{v:it.appr,s:own},{v:_phase,s:base},{v:it.req,s:base},{v:it.why,s:base},{v:(++docNo),s:z?numCZ:numC},{v:'\u2610',s:z?numCZ:numC},{v:_status,s:base},{v:'',s:base}]);
+    T.push([{v:it.nm,s:z?cellZ:cell},{v:_inside,s:base},{v:it.appr,s:own},{v:x.startName,s:base},{v:x.dueName,s:base},{v:it.req,s:base},{v:it.why,s:base},{v:(++docNo),s:z?numCZ:numC},{v:'\u2610',s:z?numCZ:numC},{v:_status,s:base},{v:'',s:base}]);
   });
   const _docLast=T.length;
-  T.push([{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
-  T.push([{v:'Download the official CA-PMF templates for these artifacts: https://www.capmf.cdt.ca.gov/Templates.html',s:{font:{name:F,italic:true,sz:8,color:{rgb:'9AA0A6'}},alignment:{wrapText:true,vertical:'top'}}},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
-  { const ch=withChrome(T,10,'Documents',4); const aWs=makeSheet(ch.rows,[34,36,28,30,12,20,6,18,12,26],ch.merges,ch.rowH);
-    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,9)]);
-    aWs['!autofilter']={ref:'A3:J'+(_docLast+1)};
+  T.push([{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
+  T.push([{v:'Download the official CA-PMF templates for these artifacts: https://www.capmf.cdt.ca.gov/Templates.html',s:{font:{name:F,italic:true,sz:8,color:{rgb:'9AA0A6'}},alignment:{wrapText:true,vertical:'top'}}},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val},{v:'',s:val}]);
+  { const ch=withChrome(T,11,'Documents',4); const aWs=makeSheet(ch.rows,[34,36,28,18,18,12,20,6,18,12,24],ch.merges,ch.rowH);
+    aWs['!merges']=(aWs['!merges']||[]).concat([M(1,0,1,10)]);
+    aWs['!autofilter']={ref:'A3:K'+(_docLast+1)};
     XLSX.utils.book_append_sheet(wb, aWs, 'Documents'); }
 
   // ---------- Sheet 5: CSD Engagement (front-door routing, from CSD input) ----------
