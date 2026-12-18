@@ -1678,6 +1678,9 @@ const PACKAGE_OF = {
   "Product Vision":"Delivery Approach Documentation",
   "Product Backlog":"Delivery Approach Documentation",
   "Roadmap / Sprint Planning":"Delivery Approach Documentation",
+  "Workflows":"Design Package",
+  "Modules":"Design Package",
+  "Design":"Design Package",
   "Vendor SOW & Contract Oversight":"Procurement & Vendor Package",
   "IT Procurement Intake Form (PIF)":"Procurement & Vendor Package",
   "Budgetary Quote":"Procurement & Vendor Package",
@@ -1748,6 +1751,7 @@ const PKG_OWNER = {
   "Project Management Plan":"PMO",
   "Project Schedule":"PMO",
   "Delivery Approach Documentation":"PMO",
+  "Design Package":"Enterprise Architecture (EA) + System Architecture Diagram (SAD) reviewer",
   "Procurement & Vendor Package":"IT Procurement",
   "PAL Stage Gate Package":"PMO",
   "TARC Review":"TARC",
@@ -1802,6 +1806,10 @@ function buildArtifacts(tier, flags){
   var _full = tier>=2;
   add("Project Charter","Initiation & Baseline","Initiate","base","INI-01");
   add("Project Management Plan","Planning","Plan","base","PLN-01");
+  // Design Package — required on every project; EA and the SAD reviewer review it.
+  add("Workflows","Analysis & Design","Design","base","DSN-01");
+  add("Modules","Analysis & Design","Design","base","DSN-02");
+  add("Design","Analysis & Design","Design","base","DSN-03");
   if(tier>=2) _T.tier2.forEach(d=>add(d.nm,d.cat,d.ph,"tier",d.id));
   if(tier>=3) _T.tier3.forEach(d=>add(d.nm,d.cat,d.ph,"tier",d.id));
   if(method==='waterfall'||method==='hybrid'||method==='tbd') _T.method.predictive.forEach(d=>add(d.nm,d.cat,d.ph,"predictive",d.id));
